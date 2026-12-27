@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -48,6 +50,7 @@ import com.example.ai.DeviceHardwareProfile
 import com.example.comms.PermissionStatusItem
 import com.example.data.local.AssistantPreferences
 import com.example.data.local.AutomationRuleEntity
+import com.example.data.local.ListeningMode
 import com.example.data.local.MemoryCategory
 import com.example.data.local.MemoryEntry
 import com.example.data.local.VoiceProfileEntity
@@ -69,6 +72,7 @@ fun MemoryAndSettingsScreen(
     permissionStatuses: List<PermissionStatusItem>,
     onUpdateAiName: (String) -> Unit,
     onUpdateWakeWord: (String) -> Unit,
+    onSwitchListeningMode: (ListeningMode) -> Unit,
     onStartBackgroundService: () -> Unit,
     onStopBackgroundService: () -> Unit,
     onUpdateTtsSettings: (Float, Float, String) -> Unit,
@@ -183,6 +187,22 @@ fun MemoryAndSettingsScreen(
                             modifier = Modifier.testTag("save_wake_word_button")
                         ) {
                             Text("Save")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ListeningMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = preferences.listeningMode == mode,
+                                onClick = { onSwitchListeningMode(mode) },
+                                label = { Text(mode.label) },
+                                modifier = Modifier.testTag("mode_${mode.name.lowercase()}")
+                            )
                         }
                     }
                     Spacer(Modifier.height(8.dp))

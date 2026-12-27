@@ -131,15 +131,11 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
     val scope = rememberCoroutineScope()
 
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-    val mood by viewModel.currentMood.collectAsStateWithLifecycle()
-    val messages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val speechState by viewModel.speechState.collectAsStateWithLifecycle()
     val isTtsSpeaking by viewModel.isTtsSpeaking.collectAsStateWithLifecycle()
     val ttsVoiceLabel by viewModel.ttsVoiceLabel.collectAsStateWithLifecycle()
-    val weatherStatus by viewModel.weatherStatusText.collectAsStateWithLifecycle()
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val pendingConfirmation by viewModel.pendingConfirmation.collectAsStateWithLifecycle()
-    val lastExecutedSteps by viewModel.lastExecutedSteps.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
     val recognizedOwnerName by viewModel.recognizedOwnerName.collectAsStateWithLifecycle()
 
@@ -305,14 +301,10 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
                         composable(AiraRoute.Companion.route) {
                             CompanionScreen(
                                 preferences = prefs,
-                                mood = mood,
-                                messages = messages,
                                 speechState = speechState,
                                 isTtsSpeaking = isTtsSpeaking,
-                                weatherStatus = weatherStatus,
                                 backgroundStatus = backgroundStatus,
                                 pendingConfirmation = pendingConfirmation,
-                                lastExecutedSteps = lastExecutedSteps,
                                 isBusy = isBusy,
                                 isNightMode = prefs.isEffectiveNightMode(),
                                 recognizedOwnerName = recognizedOwnerName,
@@ -327,12 +319,10 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
                                 onStopMic = viewModel::stopVoiceCapture,
                                 onStopSpeaking = viewModel::stopSpeaking,
                                 onSendText = { viewModel.submitUserInput(it, fromVoice = false) },
-                                onRefreshWeather = viewModel::refreshWeather,
                                 onConfirmAction = viewModel::confirmPendingAction,
                                 onCancelAction = viewModel::cancelPendingAction,
                                 onSelectCallOption = viewModel::selectDisambiguatedCall,
                                 onSelectSongOption = viewModel::selectDisambiguatedSong,
-                                onSwitchListeningMode = viewModel::updateListeningMode,
                                 onToggleNightMode = viewModel::toggleNightMode,
                                 onRecognizeOwnerTap = viewModel::recognizeOwnerAndActivate,
                                 onUpdateAiName = viewModel::updateAiName
@@ -410,6 +400,7 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
                                 permissionStatuses = permissionStatuses,
                                 onUpdateAiName = viewModel::updateAiName,
                                 onUpdateWakeWord = viewModel::updateWakeWord,
+                                onSwitchListeningMode = viewModel::updateListeningMode,
                                 onStartBackgroundService = viewModel::startBackgroundService,
                                 onStopBackgroundService = viewModel::stopBackgroundService,
                                 onUpdateTtsSettings = viewModel::updateTtsSettings,

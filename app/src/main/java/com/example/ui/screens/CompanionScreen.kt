@@ -8,14 +8,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,11 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -36,26 +27,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.OfflineBolt
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledIconButton
@@ -67,8 +49,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,25 +76,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.ai.CompanionMood
 import com.example.control.PendingConfirmation
 import com.example.data.local.AssistantPreferences
-import com.example.data.local.ChatMessageEntity
-import com.example.data.local.ListeningMode
 import com.example.voice.BackgroundServiceStatus
 import com.example.voice.SpeechRecognitionState
 
 @Composable
 fun CompanionScreen(
     preferences: AssistantPreferences,
-    mood: CompanionMood,
-    messages: List<ChatMessageEntity>,
     speechState: SpeechRecognitionState,
     isTtsSpeaking: Boolean,
-    weatherStatus: String,
     backgroundStatus: BackgroundServiceStatus,
     pendingConfirmation: PendingConfirmation?,
-    lastExecutedSteps: List<String>,
     isBusy: Boolean,
     isNightMode: Boolean,
     recognizedOwnerName: String?,
@@ -119,25 +95,22 @@ fun CompanionScreen(
     onStopMic: () -> Unit,
     onStopSpeaking: () -> Unit,
     onSendText: (String) -> Unit,
-    onRefreshWeather: () -> Unit,
     onConfirmAction: () -> Unit,
     onCancelAction: () -> Unit,
     onSelectCallOption: (String, String) -> Unit,
     onSelectSongOption: (com.example.media.LocalSong) -> Unit,
-    onSwitchListeningMode: (ListeningMode) -> Unit,
     onToggleNightMode: (Boolean) -> Unit,
     onRecognizeOwnerTap: () -> Unit,
     onUpdateAiName: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var inputText by remember { mutableStateOf("") }
+    var showTextBar by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
     var aiNameDraft by remember(preferences.aiName) { mutableStateOf(preferences.aiName) }
     val displayAiName = preferences.aiName.trim()
     val spokenSubject = displayAiName.ifEmpty { "AI" }
-    val listState = rememberLazyListState()
-    val previewPainterAvatar = if (LocalInspectionMode.current) painterResource(R.drawable.img_guardian_logo) else null
-    val previewPainterBackdrop = if (LocalInspectionMode.current) painterResource(R.drawable.img_aira_backdrop_1798385601032) else null
+    val previewPainterLogo = if (LocalInspectionMode.current) painterResource(R.drawable.img_guardian_logo) else null
 
     if (showNameDialog) {
         AlertDialog(
@@ -180,295 +153,149 @@ fun CompanionScreen(
         )
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
-        }
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(8.dp))
-
-        // Hero Companion Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+        // Minimal top controls (Custom AI name, Night Mode, Stop Speaking, Owner Unlock)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            AsyncImage(
-                model = R.drawable.img_aira_backdrop_1798385601032,
-                contentDescription = "Guardian AI companion backdrop",
-                placeholder = previewPainterBackdrop,
-                error = previewPainterBackdrop,
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop
-            )
-            Box(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.42f),
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                            )
-                        )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GuardianDynamicBrandEmblem(
-                        logoRes = R.drawable.img_guardian_logo,
-                        appName = stringResource(R.string.app_name),
-                        previewPainter = previewPainterAvatar,
-                        isListening = speechState.isListening,
-                        isSpeaking = isTtsSpeaking,
-                        rmsDb = speechState.rmsDb
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("edit_ai_name_button")
-                                    .clickable {
-                                        aiNameDraft = preferences.aiName
-                                        showNameDialog = true
-                                    }
-                            ) {
-                                Text(
-                                    text = displayAiName.ifEmpty { "Name Your AI" },
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Set or change your AI name",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Text(
-                                    text = mood.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = when {
-                                backgroundStatus.isPausedForCall -> "Sleep Mode: Call active"
-                                backgroundStatus.isPausedForVideoOrMedia -> "Sleep Mode: Video/Media playing"
-                                speechState.isListening -> "Sun rahi hoon... ${speechState.partialText}"
-                                isTtsSpeaking -> "$spokenSubject bol rahi hai..."
-                                else -> "Guardian 24/7 • Wake: \"${preferences.wakeWord}\""
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .testTag("edit_ai_name_button")
+                    .clickable {
+                        aiNameDraft = preferences.aiName
+                        showNameDialog = true
                     }
+            ) {
+                Text(
+                    text = displayAiName.ifEmpty { "Name Your AI" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Set or change your AI name",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { onToggleNightMode(!isNightMode) },
+                    modifier = Modifier.testTag("night_mode_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = if (isNightMode) Icons.Default.WbSunny else Icons.Default.NightsStay,
+                        contentDescription = if (isNightMode) "Switch to Day Mode" else "Enable Night Mode",
+                        tint = if (isNightMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (isTtsSpeaking) {
                     IconButton(
-                        onClick = { onToggleNightMode(!isNightMode) },
-                        modifier = Modifier.testTag("night_mode_toggle_button")
+                        onClick = onStopSpeaking,
+                        modifier = Modifier.testTag("stop_speaking_button")
                     ) {
                         Icon(
-                            imageVector = if (isNightMode) Icons.Default.WbSunny else Icons.Default.NightsStay,
-                            contentDescription = if (isNightMode) "Switch to Day Mode" else "Enable Night Mode",
-                            tint = if (isNightMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            imageVector = Icons.AutoMirrored.Filled.VolumeOff,
+                            contentDescription = "Stop AI speaking",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
-                    if (isTtsSpeaking) {
-                        IconButton(
-                            onClick = onStopSpeaking,
-                            modifier = Modifier.testTag("stop_speaking_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeOff,
-                                contentDescription = "Stop AI speaking",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
                 }
-
-                Spacer(Modifier.height(10.dp))
-
-                // 100% Offline Status + Owner Recognition Pill Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.OfflineBolt,
-                                contentDescription = "100% Offline Brain active",
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.firebase_required_notice),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        color = if (recognizedOwnerName != null) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("recognize_owner_button")
-                            .clickable { onRecognizeOwnerTap() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Fingerprint,
-                                contentDescription = "Recognize Owner and Activate Guardian",
-                                tint = if (recognizedOwnerName != null) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                },
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = if (recognizedOwnerName != null) "Active: $recognizedOwnerName" else "Unlock AI",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (recognizedOwnerName != null) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                },
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Listening Mode + Weather Compact Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ListeningMode.entries.forEach { mode ->
-                val selected = preferences.listeningMode == mode
                 Surface(
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(16.dp),
+                    color = if (recognizedOwnerName != null) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
-                        .testTag("mode_${mode.name.lowercase()}")
-                        .clickable { onSwitchListeningMode(mode) }
+                        .minimumInteractiveComponentSize()
+                        .testTag("recognize_owner_button")
+                        .clickable { onRecognizeOwnerTap() }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = when (mode) {
-                                ListeningMode.MANUAL -> Icons.Default.Mic
-                                ListeningMode.AUTO_WAKE -> Icons.Default.GraphicEq
-                                ListeningMode.PAUSED -> Icons.Default.MicOff
+                            imageVector = Icons.Default.Fingerprint,
+                            contentDescription = "Recognize Owner and Activate Guardian",
+                            tint = if (recognizedOwnerName != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            contentDescription = mode.label,
-                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            text = mode.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (recognizedOwnerName != null) recognizedOwnerName else "Unlock",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (recognizedOwnerName != null) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1
                         )
                     }
                 }
             }
+        }
 
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .testTag("weather_refresh_chip")
-                    .clickable { onRefreshWeather() }
+        // Open, empty canvas keeping conversation completely hidden on Home screen
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WbSunny,
-                        contentDescription = "Weather",
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = weatherStatus,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 220.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh weather",
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                GuardianDynamicBrandEmblem(
+                    logoRes = R.drawable.img_guardian_logo,
+                    appName = stringResource(R.string.app_name),
+                    previewPainter = previewPainterLogo,
+                    isListening = speechState.isListening,
+                    isSpeaking = isTtsSpeaking,
+                    rmsDb = speechState.rmsDb
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = when {
+                        backgroundStatus.isPausedForCall -> "Sleep Mode • Call active"
+                        backgroundStatus.isPausedForVideoOrMedia -> "Sleep Mode • Video/Media active"
+                        speechState.isListening -> "Sun rahi hoon..."
+                        isTtsSpeaking -> "$spokenSubject bol rahi hai..."
+                        else -> "24/7 Offline Standby • Wake: \"${preferences.wakeWord}\""
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
-        // Pending Confirmation Card (Calling / Messaging / Disambiguation)
+        // Pending action confirmation appears only when explicit user confirmation is required
         AnimatedVisibility(visible = pendingConfirmation != null) {
             pendingConfirmation?.let { pending ->
                 PendingConfirmationCard(
@@ -481,111 +308,49 @@ fun CompanionScreen(
             }
         }
 
-        // Multi-step execution verification pills
-        AnimatedVisibility(visible = lastExecutedSteps.isNotEmpty()) {
+        // Collapsible silent command input (hidden by default to keep Home screen clean & empty)
+        AnimatedVisibility(visible = showTextBar) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                lastExecutedSteps.forEach { step ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = {
                         Text(
-                            text = "✓ $step",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            "Silent command...",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    }
-                }
-            }
-        }
-
-        // Chat List
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(messages, key = { it.id }) { msg ->
-                ChatBubbleItem(msg)
-            }
-        }
-
-        // Quick Voice/Command Suggestions
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val suggestions = listOf(
-                "Aaj mausam kaisa hai?",
-                "Phone ki security check karo",
-                "Romantic songs chalao",
-                "Music chalao aur volume 40 percent rakho",
-                "Kal subah 7 baje alarm laga do",
-                "Battery status batao"
-            )
-            suggestions.forEach { prompt ->
-                AssistChip(
-                    onClick = { onSendText(prompt) },
-                    label = { Text(prompt, style = MaterialTheme.typography.bodyMedium) }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (inputText.isNotBlank()) {
+                                onSendText(inputText)
+                                inputText = ""
+                            }
+                        }
+                    ),
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("chat_input_field")
                 )
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
-        // Voice + Text Input Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = inputText,
-                onValueChange = { inputText = it },
-                placeholder = {
-                    Text(
-                        "Bolo ya likho (Hindi / Hinglish / English)...",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(
-                    onSend = {
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton(
+                    onClick = {
                         if (inputText.isNotBlank()) {
                             onSendText(inputText)
                             inputText = ""
                         }
-                    }
-                ),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("chat_input_field")
-            )
-            Spacer(Modifier.width(8.dp))
-            if (inputText.isNotBlank()) {
-                FilledIconButton(
-                    onClick = {
-                        onSendText(inputText)
-                        inputText = ""
                     },
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(50.dp)
                         .testTag("send_text_button"),
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondary
@@ -593,31 +358,53 @@ fun CompanionScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send command or message"
+                        contentDescription = "Send silent command"
                     )
                 }
-            } else {
-                FilledIconButton(
-                    onClick = {
-                        if (speechState.isListening) onStopMic() else onMicTap()
-                    },
-                    enabled = !isBusy,
-                    modifier = Modifier
-                        .size(54.dp)
-                        .testTag("voice_mic_button"),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (speechState.isListening) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (speechState.isListening) Icons.Default.MicOff else Icons.Default.Mic,
-                        contentDescription = if (speechState.isListening) "Stop listening" else "Speak to $spokenSubject"
-                    )
-                }
+            }
+        }
+
+        // Minimal Voice Mic primary control
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(Modifier.width(48.dp))
+            FilledIconButton(
+                onClick = {
+                    if (speechState.isListening) onStopMic() else onMicTap()
+                },
+                enabled = !isBusy,
+                modifier = Modifier
+                    .size(62.dp)
+                    .testTag("voice_mic_button"),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = if (speechState.isListening) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            ) {
+                Icon(
+                    imageVector = if (speechState.isListening) Icons.Default.MicOff else Icons.Default.Mic,
+                    contentDescription = if (speechState.isListening) "Stop listening" else "Speak to $spokenSubject",
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            IconButton(
+                onClick = { showTextBar = !showTextBar },
+                modifier = Modifier.testTag("toggle_text_input_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Keyboard,
+                    contentDescription = if (showTextBar) "Hide command keyboard" else "Show silent command keyboard",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -653,7 +440,7 @@ private fun GuardianDynamicBrandEmblem(
     )
     val shimmerShift by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 220f,
+        targetValue = 280f,
         animationSpec = infiniteRepeatable(
             animation = tween(2400, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -670,15 +457,13 @@ private fun GuardianDynamicBrandEmblem(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .widthIn(min = 76.dp)
-            .testTag("guardian_dynamic_brand_view")
+        modifier = Modifier.testTag("guardian_dynamic_brand_view")
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(72.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(164.dp)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val dynamicBoost = if (isListening) (rmsDb / 14f).coerceIn(0f, 0.2f) else 0f
                 drawCircle(
-                    color = ringColor.copy(alpha = 0.22f),
+                    color = ringColor.copy(alpha = 0.16f),
                     radius = (size.minDimension / 2.25f) * (pulse + dynamicBoost)
                 )
                 rotate(orbitAngle) {
@@ -694,7 +479,7 @@ private fun GuardianDynamicBrandEmblem(
                         startAngle = 0f,
                         sweepAngle = 250f,
                         useCenter = false,
-                        style = Stroke(width = 2.6.dp.toPx())
+                        style = Stroke(width = 3.dp.toPx())
                     )
                 }
             }
@@ -704,87 +489,30 @@ private fun GuardianDynamicBrandEmblem(
                 placeholder = previewPainter,
                 error = previewPainter,
                 modifier = Modifier
-                    .size(62.dp)
+                    .size(140.dp)
                     .clip(CircleShape),
                 contentScale = ContentScale.Fit
             )
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = appName.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(
+            style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.4.sp,
+                letterSpacing = 3.sp,
                 brush = Brush.linearGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.secondary,
                         MaterialTheme.colorScheme.primary,
                         MaterialTheme.colorScheme.tertiary
                     ),
-                    start = Offset(shimmerShift - 80f, 0f),
-                    end = Offset(shimmerShift + 100f, 28f)
+                    start = Offset(shimmerShift - 100f, 0f),
+                    end = Offset(shimmerShift + 140f, 40f)
                 )
             ),
             maxLines = 1,
             modifier = Modifier.testTag("guardian_dynamic_app_name")
         )
-    }
-}
-
-@Composable
-private fun ChatBubbleItem(msg: ChatMessageEntity) {
-    val isUser = msg.role == "user"
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            color = if (isUser) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-            shape = RoundedCornerShape(
-                topStart = 20.dp,
-                topEnd = 20.dp,
-                bottomStart = if (isUser) 20.dp else 6.dp,
-                bottomEnd = if (isUser) 6.dp else 20.dp
-            ),
-            modifier = Modifier.widthIn(max = 316.dp)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                if (!isUser) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = msg.sourceBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (msg.isPlaceholderCloudNotice) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
-                Text(
-                    text = msg.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isUser) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                )
-            }
-        }
     }
 }
 
@@ -802,7 +530,7 @@ private fun PendingConfirmationCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 8.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             when (pending) {
