@@ -9,13 +9,19 @@ class VoicePersonalityEngine {
     fun detectUserMood(input: String): CompanionMood {
         val lower = input.lowercase()
         return when {
-            listOf("sad", "udas", "udaas", "akela", "lonely", "thak", "tired", "tension", "stress", "cry", "rona", "bura", "hurt", "pareshan")
+            listOf("frustrated", "irritated", "dimag kharab", "bakwas", "tang", "angry", "gussa aa", "chidh", "pagal ho")
+                .any { it in lower } -> CompanionMood.EMPATHETIC
+
+            listOf("sad", "udas", "udaas", "akela", "lonely", "thak", "tired", "tension", "stress", "cry", "rona", "bura", "hurt", "pareshan", "heartbroken", "toot")
                 .any { it in lower } -> CompanionMood.COMFORTING
+
+            listOf("salah", "advice", "suggest", "suggestion", "kya karun", "kya karu", "guide", "samjhao", "confused", "decide", "career", "padhai", "study", "paise", "bachat")
+                .any { it in lower } -> CompanionMood.WISE_ADVISOR
 
             listOf("sorry", "maaf", "naraz", "gussa", "bhool", "late", "ignore")
                 .any { it in lower } -> CompanionMood.NAKHRE
 
-            listOf("khush", "happy", "great", "awesome", "maza", "yay", "jeeta", "promoted", "good news", "party")
+            listOf("khush", "happy", "great", "awesome", "maza", "yay", "jeeta", "promoted", "good news", "party", "thank you", "shukriya")
                 .any { it in lower } -> CompanionMood.EXCITED
 
             listOf("hack", "virus", "malware", "security", "scan", "threat", "unsafe", "suspicious")

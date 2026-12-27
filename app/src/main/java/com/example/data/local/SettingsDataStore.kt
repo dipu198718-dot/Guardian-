@@ -36,7 +36,8 @@ data class AssistantPreferences(
     val autoNightScheduleEnabled: Boolean = true,
     val ownerVoiceGateEnabled: Boolean = true,
     val preferredLanguageTag: String = "hi-IN",
-    val offlineSpeechPreferred: Boolean = true
+    val offlineSpeechPreferred: Boolean = true,
+    val speakOnDeviceUnlockEnabled: Boolean = true
 ) {
     fun effectiveAiName(): String = aiName.trim().ifEmpty { "My AI" }
 
@@ -66,6 +67,7 @@ class SettingsDataStore(private val context: Context) {
         val OWNER_VOICE_GATE = booleanPreferencesKey("owner_voice_gate")
         val PREFERRED_LANGUAGE = stringPreferencesKey("preferred_language")
         val OFFLINE_SPEECH_PREFERRED = booleanPreferencesKey("offline_speech_preferred")
+        val SPEAK_ON_DEVICE_UNLOCK = booleanPreferencesKey("speak_on_device_unlock")
     }
 
     val preferencesFlow: Flow<AssistantPreferences> = context.dataStore.data.map { prefs ->
@@ -87,7 +89,8 @@ class SettingsDataStore(private val context: Context) {
             autoNightScheduleEnabled = prefs[Keys.AUTO_NIGHT_SCHEDULE] ?: true,
             ownerVoiceGateEnabled = prefs[Keys.OWNER_VOICE_GATE] ?: true,
             preferredLanguageTag = prefs[Keys.PREFERRED_LANGUAGE] ?: "hi-IN",
-            offlineSpeechPreferred = prefs[Keys.OFFLINE_SPEECH_PREFERRED] ?: true
+            offlineSpeechPreferred = prefs[Keys.OFFLINE_SPEECH_PREFERRED] ?: true,
+            speakOnDeviceUnlockEnabled = prefs[Keys.SPEAK_ON_DEVICE_UNLOCK] ?: true
         )
     }
 
@@ -154,5 +157,9 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateOfflineSpeechPreferred(enabled: Boolean) {
         context.dataStore.edit { it[Keys.OFFLINE_SPEECH_PREFERRED] = enabled }
+    }
+
+    suspend fun updateSpeakOnDeviceUnlock(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SPEAK_ON_DEVICE_UNLOCK] = enabled }
     }
 }

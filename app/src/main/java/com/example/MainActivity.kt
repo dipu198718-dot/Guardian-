@@ -137,6 +137,7 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val pendingConfirmation by viewModel.pendingConfirmation.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+    val currentMood by viewModel.currentMood.collectAsStateWithLifecycle()
     val recognizedOwnerName by viewModel.recognizedOwnerName.collectAsStateWithLifecycle()
 
     val musicLibrary by viewModel.musicLibrary.collectAsStateWithLifecycle()
@@ -307,6 +308,7 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
                                 pendingConfirmation = pendingConfirmation,
                                 isBusy = isBusy,
                                 isNightMode = prefs.isEffectiveNightMode(),
+                                currentMood = currentMood,
                                 recognizedOwnerName = recognizedOwnerName,
                                 onMicTap = {
                                     val micGranted = permissionStatuses.firstOrNull { it.id == "mic" }?.isGranted == true
@@ -411,6 +413,7 @@ fun AiraAppRoot(viewModel: AiraViewModel) {
                                 onToggleNightMode = viewModel::toggleNightMode,
                                 onToggleAutoNightSchedule = viewModel::toggleAutoNightSchedule,
                                 onToggleOfflineSpeechPreferred = viewModel::toggleOfflineSpeechPreferred,
+                                onToggleSpeakOnDeviceUnlock = viewModel::toggleSpeakOnDeviceUnlock,
                                 onAddMemory = viewModel::addMemory,
                                 onDeleteMemory = viewModel::deleteMemory,
                                 onAddAutomationRule = viewModel::addAutomationRule,

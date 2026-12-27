@@ -2,9 +2,12 @@ package com.example.voice
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import com.example.ai.CompanionMood
 import com.example.ai.VoicePersonalityEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +20,7 @@ class TextToSpeechEngine(
     private val personalityEngine: VoicePersonalityEngine
 ) : TextToSpeech.OnInitListener {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var isInitialized = false
 
@@ -32,6 +36,8 @@ class TextToSpeechEngine(
     private var preferredLocaleTag: String = "hi-IN"
     private var isCallSleepActive: Boolean = false
     private var isNightModeActive: Boolean = false
+    private var pendingDoneUtteranceId: String? = null
+    private var pendingDoneCallback: (() -> Unit)? = null
 
     init {
         tts = TextToSpeech(context.applicationContext, this)
@@ -48,15 +54,31 @@ class TextToSpeechEngine(
 
                 override fun onDone(utteranceId: String?) {
                     _isSpeaking.value = false
+                    if (utteranceId != null && utteranceId == pendingDoneUtteranceId) {
+                        val callback = pendingDoneCallback
+                        pendingDoneUtteranceId = null
+                        pendingDoneCallback = null
+                        if (callback != null) {
+                            mainHandler.post { callback.invoke() }
+                        }
+                    }
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
                     _isSpeaking.value = false
+                    if (utteranceId != null && utteranceId == pendingDoneUtteranceId) {
+                        pendingDoneUtteranceId = null
+                        pendingDoneCallback = null
+                    }
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
                     _isSpeaking.value = false
+                    if (utteranceId != null && utteranceId == pendingDoneUtteranceId) {
+                        pendingDoneUtteranceId = null
+                        pendingDoneCallback = null
+                    }
                 }
             })
         } else {
@@ -87,9 +109,11 @@ class TextToSpeechEngine(
 
     fun speak(
         rawText: String,
+        mood: CompanionMood = CompanionMood.WARM,
         isCriticalSecurityAlert: Boolean = false,
         isExternalMediaActive: Boolean = false,
-        forceSpeak: Boolean = false
+        forceSpeak: Boolean = false,
+        onDone: (() -> Unit)? = null
     ): Boolean {
         if (!isInitialized) return false
         if (isCallSleepActive && !forceSpeak) return false
@@ -102,8 +126,20 @@ class TextToSpeechEngine(
         if (clean.isBlank()) return false
 
         val engine = tts ?: return false
-        val effectiveRate = if (isNightModeActive) minOf(speechRate, 0.90f) else speechRate
-        val effectivePitch = if (isNightModeActive) minOf(speechPitch, 0.98f) else speechPitch
+        val (rateOffset, pitchOffset) = when (mood) {
+            CompanionMood.EXCITED -> 0.08f to 0.12f
+            CompanionMood.PLAYFUL -> 0.04f to 0.09f
+            CompanionMood.NAKHRE -> -0.02f to 0.10f
+            CompanionMood.COMFORTING, CompanionMood.EMPATHETIC -> -0.10f to -0.05f
+            CompanionMood.WISE_ADVISOR -> -0.06f to -0.02f
+            CompanionMood.GUARDIAN -> 0.03f to -0.04f
+            CompanionMood.NIGHT -> -0.12f to -0.10f
+            CompanionMood.WARM -> 0f to 0.02f
+        }
+        val modulatedRate = (speechRate + rateOffset).coerceIn(0.6f, 1.55f)
+        val modulatedPitch = (speechPitch + pitchOffset).coerceIn(0.7f, 1.45f)
+        val effectiveRate = if (isNightModeActive) minOf(modulatedRate, 0.90f) else modulatedRate
+        val effectivePitch = if (isNightModeActive) minOf(modulatedPitch, 0.98f) else modulatedPitch
         engine.setSpeechRate(effectiveRate)
         engine.setPitch(effectivePitch)
 
@@ -114,23 +150,39 @@ class TextToSpeechEngine(
 
         if (clauses.isEmpty()) return false
 
+        pendingDoneUtteranceId = null
+        pendingDoneCallback = null
+
         val params = Bundle()
+        var finalUtteranceId: String? = null
         clauses.forEachIndexed { index, clause ->
             val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            engine.speak(clause, queueMode, params, "aira_${UUID.randomUUID()}")
+            val utteranceId = "aira_${UUID.randomUUID()}"
+            if (index == clauses.lastIndex) {
+                finalUtteranceId = utteranceId
+            }
+            engine.speak(clause, queueMode, params, utteranceId)
             if (index < clauses.lastIndex) {
                 engine.playSilentUtterance(140L, TextToSpeech.QUEUE_ADD, "pause_$index")
             }
+        }
+        if (onDone != null && finalUtteranceId != null) {
+            pendingDoneUtteranceId = finalUtteranceId
+            pendingDoneCallback = onDone
         }
         return true
     }
 
     fun stopSpeaking() {
+        pendingDoneUtteranceId = null
+        pendingDoneCallback = null
         tts?.stop()
         _isSpeaking.value = false
     }
 
     fun shutdown() {
+        pendingDoneUtteranceId = null
+        pendingDoneCallback = null
         tts?.stop()
         tts?.shutdown()
         tts = null

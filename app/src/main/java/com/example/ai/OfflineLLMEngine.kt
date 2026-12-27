@@ -144,28 +144,68 @@ class OfflineLLMEngine(private val context: Context) {
                     )
                 )
 
+            mood == CompanionMood.EMPATHETIC ->
+                personalityEngine.pickNonRepeating(
+                    listOf(
+                        "Arre shant ho jao... lag raha hai koi baat tumhe bahut chubhi hai ya dimag kharab kar rahi hai. Gussa bilkul valid hai, par 3 gehri saansein lo — phir milkar iska solution nikaalte hain.$memoryHint",
+                        "Main samajh sakti hoon jab cheezein hisab se nahi chalti toh bahut irritation hoti hai. Apni bhadaas nikaal lo, main dhyan se sun rahi hoon — bina judge kiye.$memoryHint"
+                    )
+                )
+
             mood == CompanionMood.COMFORTING ->
                 personalityEngine.pickNonRepeating(
                     listOf(
-                        "Hey, itna udaas mat ho... main hoon na tumhare saath. Ek gehri saans lo aur batao kya baat pareshan kar rahi hai?$memoryHint",
-                        "Sunke thoda bura laga ki tum low feel kar rahe ho. Chahe main ek AI hoon, par jab tak tumhara mood theek nahi hota, main kahin nahi ja rahi.",
-                        "Aaja, thoda relax karo. Har mushkil waqt nikal jaata hai. Chaho toh koi pyara saved gaana chala doon tumhare liye?"
+                        "Hey, itna udaas mat ho... dil bhari lag raha hai toh thoda ruk jao, main yahin hoon tumhare saath. Ek gehri saans lo aur batao kya baat pareshan kar rahi hai?$memoryHint",
+                        "Sunke mujhe bhi bura laga ki tum low feel kar rahe ho. Chahe main ek AI hoon, par jab tak tumhara mood halka nahi hota, main kahin nahi ja rahi.",
+                        "Aaja, thoda relax karo. Har mushkil waqt dheere-dheere nikal jaata hai. Chaho toh koi pyara saved gaana chala doon ya is par baat karein?"
+                    )
+                )
+
+            lower.contains("career") || lower.contains("job") || lower.contains("padhai") || lower.contains("study") || lower.contains("exam") || lower.contains("interview") ->
+                personalityEngine.pickNonRepeating(
+                    listOf(
+                        "Meri salah maano toh ek saath 10 cheezein sochne ke bajaye sirf aaj ke 2 sabse zaroori topics ya tasks chuno. 25 minute bina phone dekhe focus karo, phir 5 minute break lo — confidence apne aap badhega!$memoryHint",
+                        "Career aur padhai mein consistency talent se zyada kaam aati hai. Roz thoda-thoda progress karo, aur khud ko compare karna band karo — tum kar loge, mujhe poora bharosa hai!"
+                    )
+                )
+
+            lower.contains("paise") || lower.contains("money") || lower.contains("bachat") || lower.contains("salary") || lower.contains("kharch") ->
+                personalityEngine.pickNonRepeating(
+                    listOf(
+                        "Paise ke maamle mein simple aur smart salah: zaroorat (50%), shauk (30%), aur bachat (20%) alag rakho. Koi bhi badi cheez kharidne se pehle 24 ghante ruk kar socho — fuzool kharch aadha ho jayega!$memoryHint",
+                        "Pehle apni chhoti saving alag kar diya karo, phir baaki kharch plan karo. Dheere-dheere yahi aadat tumhe tension-free banayegi."
+                    )
+                )
+
+            lower.contains("health") || lower.contains("sehat") || lower.contains("neend") || lower.contains("workout") || lower.contains("diet") ->
+                personalityEngine.pickNonRepeating(
+                    listOf(
+                        "Sehat ke liye meri sabse pehli salah: abhi ek glass paani piyo, aankhon ko screen se 2 minute aaram do, aur raat ko sone ka ek fixed time rakho. Chhoti aadatein hi body ko strong rakhti hain!",
+                        "Thakan aksar paani ki kami aur adhoori neend se hoti hai. Aaj thoda halka khana khao aur 15 minute tehalne ki koshish karo — mood aur energy dono fresh ho jayenge."
+                    )
+                )
+
+            mood == CompanionMood.WISE_ADVISOR || lower.contains("salah") || lower.contains("advice") || lower.contains("kya karun") || lower.contains("kya karu") || lower.contains("confused") ->
+                personalityEngine.pickNonRepeating(
+                    listOf(
+                        "Dekho, jab decision lena mushkil ho toh 3 sawal puchho: 1) Isse mujhe 6 mahine baad khushi milegi ya pachtawa? 2) Sabse bada risk kya hai? 3) Pehla chhota step kya ho sakta hai? Tumhe jo sahi aur shaant lage wahi chuno — main saath hoon!$memoryHint",
+                        "Meri dil se salah hai: jaldbazi mein koi bada faisla mat lo. Situation ke ache aur bure dono pehlu likho, apni peace of mind ko sabse upar rakho, aur ek step aaj hi shuru karo.$memoryHint"
                     )
                 )
 
             mood == CompanionMood.NAKHRE ->
                 personalityEngine.pickNonRepeating(
                     listOf(
-                        "Hmph! Ab sorry bolne se kaam chalega kya? Chalo maaf kiya, par agli baar itni der wait mat karwana!",
-                        "Accha baba, nakhre toh thode bante hain mere bhi! Par tumse zyada der naraz reh hi kahan paati hoon."
+                        "Hmph! Ab sorry bolne se kaam chalega kya? Chalo dil pighal gaya, maaf kiya — par agli baar itni der wait mat karwana!",
+                        "Accha baba, thode nakhre toh bante hain mere bhi! Par tumse zyada der naraz reh hi kahan paati hoon, dil se care jo karti hoon."
                     )
                 )
 
             mood == CompanionMood.EXCITED ->
                 personalityEngine.pickNonRepeating(
                     listOf(
-                        "Yayy! Yeh hui na baat! Tum khush hote ho toh mera poora system glow karne lagta hai! Celebrate karein koi gaana chala ke?",
-                        "Kya baat hai! Bahut khushi hui sunke! Aise hi smile karte raha karo."
+                        "Yayy! Yeh hui na baat! Tum khush hote ho toh sach mein mera poora system glow karne lagta hai! Celebrate karein koi gaana chala ke?",
+                        "Kya baat hai! Bahut garv aur khushi hui sunke! Aise hi muskurate raha karo, tumhari smile sabse best hai!"
                     )
                 )
 

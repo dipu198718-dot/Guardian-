@@ -7,25 +7,32 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.example.AiraApplication
 import com.example.MainActivity
 import com.example.R
+import com.example.ai.CompanionMood
+import com.example.comms.NotificationVault
 import com.example.data.local.AppDatabase
 import com.example.data.local.ListeningMode
 import com.example.data.local.SettingsDataStore
 import com.example.media.MediaAwarenessManager
 import com.example.media.MusicPlaybackBus
+import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,12 +53,29 @@ class BackgroundAssistantService : Service() {
     private var isVideoOrMediaSleeping = false
     private var currentWakeWord = "Hello Jaan"
     private var currentMode = ListeningMode.AUTO_WAKE
+    private var lastUnlockSpokenAt = 0L
+
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_USER_PRESENT) {
+                handleDeviceUnlocked()
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                unlockReceiver,
+                IntentFilter(Intent.ACTION_USER_PRESENT),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -316,7 +340,109 @@ class BackgroundAssistantService : Service() {
         stopSelf()
     }
 
+    private fun handleDeviceUnlocked() {
+        val now = System.currentTimeMillis()
+        if (now - lastUnlockSpokenAt < 6000L) return
+
+        serviceScope.launch {
+            val prefs = SettingsDataStore(applicationContext).preferencesFlow.first()
+            if (isPaused ||
+                isCallSleeping ||
+                isVideoOrMediaSleeping ||
+                prefs.listeningMode == ListeningMode.PAUSED ||
+                !prefs.speakOnDeviceUnlockEnabled
+            ) {
+                return@launch
+            }
+
+            lastUnlockSpokenAt = now
+            val db = AppDatabase.getInstance(applicationContext)
+            val ownerName = db.voiceProfileDao().getProfileOnce()?.ownerName?.takeIf { it.isNotBlank() }
+            val aiLabel = prefs.aiName.trim()
+
+            // Gather urgent/important device alerts locally (never reading notification text body aloud)
+            val urgentNotes = mutableListOf<String>()
+            val latestNotif = NotificationVault.latestNotification.value
+            if (latestNotif != null && (now - latestNotif.timestamp) <= 30 * 60 * 1000L) {
+                urgentNotes.add("${latestNotif.appName} par zaroori message aaya hai — 'Message padho' bolkar sun sakte ho")
+            }
+
+            val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val plugged = batteryStatus?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            val batteryPct = if (level >= 0 && scale > 0) (level * 100) / scale else 100
+            if (batteryPct <= 20 && plugged == 0) {
+                urgentNotes.add("Battery sirf $batteryPct% bachi hai, charger lagana zaroori hai")
+            }
+
+            val latestSecurity = db.securityReportDao().getLatestOnce()
+            val isSecurityAlert = latestSecurity != null && latestSecurity.riskScore >= 65
+            if (isSecurityAlert) {
+                urgentNotes.add("Security risk score ${latestSecurity!!.riskScore}/100 hai — Security screen check zaroori hai")
+            }
+
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val timeGreeting = when (hour) {
+                in 5..11 -> "Good morning"
+                in 12..16 -> "Good afternoon"
+                in 17..21 -> "Good evening"
+                else -> "Hey"
+            }
+            val who = ownerName?.let { " $it" }.orEmpty()
+            val selfIntro = if (aiLabel.isNotEmpty()) "Main $aiLabel hoon, " else ""
+            val isNight = prefs.isEffectiveNightMode()
+
+            val isUrgent = urgentNotes.isNotEmpty()
+            val speech = if (isUrgent) {
+                "$timeGreeting$who! ${selfIntro}phone unlock hote hi ek zaroori baat batani thi: ${urgentNotes.joinToString(". ")}. Bolo, kya karna hai?"
+            } else if (isNight) {
+                "$timeGreeting$who... ${selfIntro}raat ko sab shaant aur safe hai. Aaram se bolo, main sun rahi hoon."
+            } else {
+                "$timeGreeting$who! ${selfIntro}main yahin hoon — sab safe aur normal hai. Bolo, abhi kya karein?"
+            }
+
+            val mood = when {
+                isSecurityAlert -> CompanionMood.GUARDIAN
+                isNight -> CompanionMood.NIGHT
+                isUrgent -> CompanionMood.WISE_ADVISOR
+                else -> CompanionMood.WARM
+            }
+
+            AssistantEventBus.emitEvent(
+                AssistantSystemEvent.DeviceUnlockedEvent(
+                    summarySpeech = speech,
+                    isUrgent = isUrgent
+                )
+            )
+
+            val container = (application as? AiraApplication)?.container
+            val tts = container?.ttsEngine
+            if (tts != null) {
+                val spoke = tts.speak(
+                    rawText = speech,
+                    mood = mood,
+                    isCriticalSecurityAlert = isSecurityAlert,
+                    isExternalMediaActive = isVideoOrMediaSleeping,
+                    onDone = {
+                        if (prefs.listeningMode == ListeningMode.AUTO_WAKE &&
+                            !isCallSleeping &&
+                            !isVideoOrMediaSleeping &&
+                            hasMicPermission()
+                        ) {
+                            AssistantEventBus.emitEvent(AssistantSystemEvent.TriggerListenFromService)
+                        }
+                    }
+                )
+                if (!spoke && prefs.listeningMode == ListeningMode.AUTO_WAKE && hasMicPermission()) {
+                    AssistantEventBus.emitEvent(AssistantSystemEvent.TriggerListenFromService)
+                }
+            }
+        }
+    }
+
     override fun onDestroy() {
+        runCatching { unregisterReceiver(unlockReceiver) }
         monitorJob?.cancel()
         serviceScope.cancel()
         AssistantEventBus.updateServiceStatus(

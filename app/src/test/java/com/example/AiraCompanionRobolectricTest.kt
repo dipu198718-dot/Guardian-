@@ -171,6 +171,34 @@ class AiraCompanionRobolectricTest {
         )
         assertEquals("Maya", renamedTo)
         assertTrue(renameReport.spokenReply.contains("Maya"))
+
+        val empatheticReply = offline.generateReply(
+            userMessage = "Bahut dimag kharab hai, frustrated hoon",
+            recentHistory = emptyList(),
+            memories = emptyList(),
+            isNightMode = false,
+            personalityEngine = personality
+        )
+        assertEquals(CompanionMood.EMPATHETIC, empatheticReply.mood)
+
+        val adviceReply = offline.generateReply(
+            userMessage = "Career ke liye koi salah do",
+            recentHistory = emptyList(),
+            memories = emptyList(),
+            isNightMode = false,
+            personalityEngine = personality
+        )
+        assertEquals(CompanionMood.WISE_ADVISOR, adviceReply.mood)
+        assertTrue(adviceReply.text.isNotBlank())
+
+        val mixedReport = router.processInput(
+            rawInput = "Main bahut tired aur stressed hoon aur battery status batao",
+            pending = null,
+            isNightMode = false
+        )
+        assertEquals(CompanionMood.COMFORTING, mixedReport.mood)
+        assertTrue(mixedReport.spokenReply.contains("battery", ignoreCase = true) || mixedReport.executedSteps.any { it.contains("Battery", ignoreCase = true) })
+        assertTrue(mixedReport.spokenReply.length > 60)
     }
 
     @Test

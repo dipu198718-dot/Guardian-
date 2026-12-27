@@ -83,6 +83,7 @@ fun MemoryAndSettingsScreen(
     onToggleNightMode: (Boolean) -> Unit,
     onToggleAutoNightSchedule: (Boolean) -> Unit,
     onToggleOfflineSpeechPreferred: (Boolean) -> Unit,
+    onToggleSpeakOnDeviceUnlock: (Boolean) -> Unit,
     onAddMemory: (String, String, String) -> Unit,
     onDeleteMemory: (Long) -> Unit,
     onAddAutomationRule: (String, String) -> Unit,
@@ -281,6 +282,7 @@ fun MemoryAndSettingsScreen(
                     ToggleRow("Night Mode (Low-Glare & Soft Voice)", preferences.nightModeEnabled, onToggleNightMode)
                     ToggleRow("Auto Night Schedule (10 PM – 6 AM)", preferences.autoNightScheduleEnabled, onToggleAutoNightSchedule)
                     ToggleRow("Prefer Offline Speech Recognition", preferences.offlineSpeechPreferred, onToggleOfflineSpeechPreferred)
+                    ToggleRow("Speak & Check Alerts on Device Unlock", preferences.speakOnDeviceUnlockEnabled, onToggleSpeakOnDeviceUnlock)
                 }
             }
         }

@@ -7,6 +7,8 @@ enum class CompanionMood(val label: String) {
     PLAYFUL("Playful & Teasing"),
     NAKHRE("Cute Nakhre"),
     COMFORTING("Gentle & Caring"),
+    EMPATHETIC("Calm & Empathetic"),
+    WISE_ADVISOR("Thoughtful Advisor"),
     EXCITED("Cheerful & Excited"),
     GUARDIAN("Alert Guardian"),
     NIGHT("Calm Night Mode")

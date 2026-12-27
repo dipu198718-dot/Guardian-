@@ -198,6 +198,13 @@ class AiraViewModel(
                     is AssistantSystemEvent.SharedTextImported -> {
                         analyzeAuthorizedChat("Shared Contact", "Imported Chat", event.text)
                     }
+                    is AssistantSystemEvent.DeviceUnlockedEvent -> {
+                        _currentMood.value = when {
+                            event.isUrgent -> CompanionMood.GUARDIAN
+                            preferences.value.isEffectiveNightMode() -> CompanionMood.NIGHT
+                            else -> CompanionMood.WARM
+                        }
+                    }
                 }
             }
         }
@@ -306,6 +313,7 @@ class AiraViewModel(
                     val mediaStatus = container.mediaAwareness.inspectPlaybackState(musicPlayback.value.isPlaying)
                     container.ttsEngine.speak(
                         rawText = report.spokenReply,
+                        mood = report.mood,
                         isCriticalSecurityAlert = report.isCriticalSecurityAlert,
                         isExternalMediaActive = mediaStatus.isLikelyVideoOrMediaActive,
                         forceSpeak = fromVoice
@@ -372,7 +380,12 @@ class AiraViewModel(
             _isBusy.value = false
             if (speakAlert || report.overallRiskScore >= 65) {
                 val msg = "Security scan complete. Risk score ${report.overallRiskScore}/100 (${report.riskLevel})."
-                container.ttsEngine.speak(msg, isCriticalSecurityAlert = report.overallRiskScore >= 65, forceSpeak = speakAlert)
+                container.ttsEngine.speak(
+                    rawText = msg,
+                    mood = CompanionMood.GUARDIAN,
+                    isCriticalSecurityAlert = report.overallRiskScore >= 65,
+                    forceSpeak = speakAlert
+                )
             }
         }
     }
@@ -477,6 +490,10 @@ class AiraViewModel(
 
     fun toggleOfflineSpeechPreferred(enabled: Boolean) {
         viewModelScope.launch { container.settingsStore.updateOfflineSpeechPreferred(enabled) }
+    }
+
+    fun toggleSpeakOnDeviceUnlock(enabled: Boolean) {
+        viewModelScope.launch { container.settingsStore.updateSpeakOnDeviceUnlock(enabled) }
     }
 
     fun recognizeOwnerAndActivate() {

@@ -17,6 +17,7 @@ sealed interface AssistantSystemEvent {
     data object CallEndedEvent : AssistantSystemEvent
     data class NotificationArrived(val appName: String, val sender: String, val preview: String) : AssistantSystemEvent
     data class SharedTextImported(val text: String) : AssistantSystemEvent
+    data class DeviceUnlockedEvent(val summarySpeech: String, val isUrgent: Boolean) : AssistantSystemEvent
     data object TriggerListenFromService : AssistantSystemEvent
 }
 

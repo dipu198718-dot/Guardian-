@@ -109,11 +109,12 @@ class VoiceCommandRouter(
             }
         }
 
-        // 3. Split multi-step compound commands if multiple actionable clauses exist
+        // 3. Split multi-step compound commands so we understand BOTH conversational/emotional parts AND actions
         val clauses = splitCompoundClauses(text)
         if (clauses.size > 1) {
             val stepLogs = mutableListOf<String>()
             val replyParts = mutableListOf<String>()
+            val unmatchedClauses = mutableListOf<String>()
             var pendingOut: PendingConfirmation? = null
             var intentOut: Intent? = null
             var screenshotOut = false
@@ -130,13 +131,35 @@ class VoiceCommandRouter(
                     if (single.triggerScreenshotConsent) screenshotOut = true
                     if (single.latestSecurityReport != null) securityOut = single.latestSecurityReport
                     if (single.isCriticalSecurityAlert) criticalAlert = true
+                } else {
+                    unmatchedClauses.add(clause)
                 }
             }
 
             if (replyParts.isNotEmpty()) {
+                val convReply = if (unmatchedClauses.isNotEmpty()) {
+                    conversationEngine.respondConversationally(
+                        userText = unmatchedClauses.joinToString(" aur "),
+                        isNightMode = isNightMode,
+                        aiName = aiName
+                    )
+                } else {
+                    null
+                }
+                val combinedReply = if (convReply != null) {
+                    "${convReply.text} ${replyParts.joinToString(" ")}"
+                } else {
+                    replyParts.joinToString(" ")
+                }
+                val resolvedMood = when {
+                    criticalAlert -> CompanionMood.GUARDIAN
+                    convReply != null -> convReply.mood
+                    isNightMode -> CompanionMood.NIGHT
+                    else -> CompanionMood.WARM
+                }
                 return CommandExecutionReport(
-                    spokenReply = replyParts.joinToString(" "),
-                    mood = if (criticalAlert) CompanionMood.GUARDIAN else if (isNightMode) CompanionMood.NIGHT else CompanionMood.WARM,
+                    spokenReply = combinedReply,
+                    mood = resolvedMood,
                     executedSteps = stepLogs,
                     pendingConfirmation = pendingOut,
                     specialSettingsIntent = intentOut,

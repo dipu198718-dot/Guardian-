@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ai.CompanionMood
 import com.example.control.PendingConfirmation
 import com.example.data.local.AssistantPreferences
 import com.example.voice.BackgroundServiceStatus
@@ -90,6 +91,7 @@ fun CompanionScreen(
     pendingConfirmation: PendingConfirmation?,
     isBusy: Boolean,
     isNightMode: Boolean,
+    currentMood: CompanionMood = CompanionMood.WARM,
     recognizedOwnerName: String?,
     onMicTap: () -> Unit,
     onStopMic: () -> Unit,
@@ -274,7 +276,8 @@ fun CompanionScreen(
                     previewPainter = previewPainterLogo,
                     isListening = speechState.isListening,
                     isSpeaking = isTtsSpeaking,
-                    rmsDb = speechState.rmsDb
+                    rmsDb = speechState.rmsDb,
+                    currentMood = currentMood
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -417,7 +420,8 @@ private fun GuardianDynamicBrandEmblem(
     previewPainter: androidx.compose.ui.graphics.painter.Painter?,
     isListening: Boolean,
     isSpeaking: Boolean,
-    rmsDb: Float
+    rmsDb: Float,
+    currentMood: CompanionMood
 ) {
     val transition = rememberInfiniteTransition(label = "guardian_dynamic_emblem")
     val pulse by transition.animateFloat(
@@ -448,10 +452,20 @@ private fun GuardianDynamicBrandEmblem(
         label = "shimmer_shift"
     )
 
+    val moodAuraColor = when (currentMood) {
+        CompanionMood.EXCITED -> Color(0xFFFFB74D)
+        CompanionMood.PLAYFUL -> Color(0xFFFF80AB)
+        CompanionMood.NAKHRE -> Color(0xFFCE93D8)
+        CompanionMood.COMFORTING, CompanionMood.EMPATHETIC -> Color(0xFF80CBC4)
+        CompanionMood.WISE_ADVISOR -> Color(0xFF64B5F6)
+        CompanionMood.GUARDIAN -> Color(0xFFEF5350)
+        CompanionMood.NIGHT -> Color(0xFF9FA8DA)
+        CompanionMood.WARM -> MaterialTheme.colorScheme.secondary
+    }
     val ringColor = when {
         isListening -> MaterialTheme.colorScheme.secondary
-        isSpeaking -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.85f)
+        isSpeaking -> moodAuraColor
+        else -> moodAuraColor.copy(alpha = 0.85f)
     }
     val accentColor = MaterialTheme.colorScheme.primary
 
