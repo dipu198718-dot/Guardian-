@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +38,12 @@ data class AssistantPreferences(
     val ownerVoiceGateEnabled: Boolean = true,
     val preferredLanguageTag: String = "hi-IN",
     val offlineSpeechPreferred: Boolean = true,
-    val speakOnDeviceUnlockEnabled: Boolean = true
+    val speakOnDeviceUnlockEnabled: Boolean = true,
+    val scheduledWeatherEnabled: Boolean = true,
+    val weatherMorningHour: Int = 8,
+    val weatherEveningHour: Int = 18,
+    val lastMorningWeatherDayKey: String = "",
+    val lastEveningWeatherDayKey: String = ""
 ) {
     fun effectiveAiName(): String = aiName.trim().ifEmpty { "My AI" }
 
@@ -68,6 +74,11 @@ class SettingsDataStore(private val context: Context) {
         val PREFERRED_LANGUAGE = stringPreferencesKey("preferred_language")
         val OFFLINE_SPEECH_PREFERRED = booleanPreferencesKey("offline_speech_preferred")
         val SPEAK_ON_DEVICE_UNLOCK = booleanPreferencesKey("speak_on_device_unlock")
+        val SCHEDULED_WEATHER_ENABLED = booleanPreferencesKey("scheduled_weather_enabled")
+        val WEATHER_MORNING_HOUR = intPreferencesKey("weather_morning_hour")
+        val WEATHER_EVENING_HOUR = intPreferencesKey("weather_evening_hour")
+        val LAST_MORNING_WEATHER_DAY = stringPreferencesKey("last_morning_weather_day")
+        val LAST_EVENING_WEATHER_DAY = stringPreferencesKey("last_evening_weather_day")
     }
 
     val preferencesFlow: Flow<AssistantPreferences> = context.dataStore.data.map { prefs ->
@@ -90,7 +101,12 @@ class SettingsDataStore(private val context: Context) {
             ownerVoiceGateEnabled = prefs[Keys.OWNER_VOICE_GATE] ?: true,
             preferredLanguageTag = prefs[Keys.PREFERRED_LANGUAGE] ?: "hi-IN",
             offlineSpeechPreferred = prefs[Keys.OFFLINE_SPEECH_PREFERRED] ?: true,
-            speakOnDeviceUnlockEnabled = prefs[Keys.SPEAK_ON_DEVICE_UNLOCK] ?: true
+            speakOnDeviceUnlockEnabled = prefs[Keys.SPEAK_ON_DEVICE_UNLOCK] ?: true,
+            scheduledWeatherEnabled = prefs[Keys.SCHEDULED_WEATHER_ENABLED] ?: true,
+            weatherMorningHour = (prefs[Keys.WEATHER_MORNING_HOUR] ?: 8).coerceIn(5, 11),
+            weatherEveningHour = (prefs[Keys.WEATHER_EVENING_HOUR] ?: 18).coerceIn(16, 22),
+            lastMorningWeatherDayKey = prefs[Keys.LAST_MORNING_WEATHER_DAY] ?: "",
+            lastEveningWeatherDayKey = prefs[Keys.LAST_EVENING_WEATHER_DAY] ?: ""
         )
     }
 
@@ -161,5 +177,27 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateSpeakOnDeviceUnlock(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SPEAK_ON_DEVICE_UNLOCK] = enabled }
+    }
+
+    suspend fun updateScheduledWeatherEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SCHEDULED_WEATHER_ENABLED] = enabled }
+    }
+
+    suspend fun updateWeatherMorningHour(hour: Int) {
+        context.dataStore.edit { it[Keys.WEATHER_MORNING_HOUR] = hour.coerceIn(5, 11) }
+    }
+
+    suspend fun updateWeatherEveningHour(hour: Int) {
+        context.dataStore.edit { it[Keys.WEATHER_EVENING_HOUR] = hour.coerceIn(16, 22) }
+    }
+
+    suspend fun markWeatherBriefingSpoken(isMorning: Boolean, dayKey: String) {
+        context.dataStore.edit {
+            if (isMorning) {
+                it[Keys.LAST_MORNING_WEATHER_DAY] = dayKey
+            } else {
+                it[Keys.LAST_EVENING_WEATHER_DAY] = dayKey
+            }
+        }
     }
 }

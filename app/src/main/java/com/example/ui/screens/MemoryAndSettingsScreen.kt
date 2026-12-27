@@ -84,6 +84,10 @@ fun MemoryAndSettingsScreen(
     onToggleAutoNightSchedule: (Boolean) -> Unit,
     onToggleOfflineSpeechPreferred: (Boolean) -> Unit,
     onToggleSpeakOnDeviceUnlock: (Boolean) -> Unit,
+    onToggleScheduledWeather: (Boolean) -> Unit,
+    onUpdateWeatherMorningHour: (Int) -> Unit,
+    onUpdateWeatherEveningHour: (Int) -> Unit,
+    onSpeakWeatherBriefingNow: () -> Unit,
     onAddMemory: (String, String, String) -> Unit,
     onDeleteMemory: (Long) -> Unit,
     onAddAutomationRule: (String, String) -> Unit,
@@ -283,6 +287,39 @@ fun MemoryAndSettingsScreen(
                     ToggleRow("Auto Night Schedule (10 PM – 6 AM)", preferences.autoNightScheduleEnabled, onToggleAutoNightSchedule)
                     ToggleRow("Prefer Offline Speech Recognition", preferences.offlineSpeechPreferred, onToggleOfflineSpeechPreferred)
                     ToggleRow("Speak & Check Alerts on Device Unlock", preferences.speakOnDeviceUnlockEnabled, onToggleSpeakOnDeviceUnlock)
+                    ToggleRow("Timed Weather Voice Briefing", preferences.scheduledWeatherEnabled, onToggleScheduledWeather)
+                    if (preferences.scheduledWeatherEnabled) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("Morning Weather Time", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(7, 8, 9).forEach { hr ->
+                                FilterChip(
+                                    selected = preferences.weatherMorningHour == hr,
+                                    onClick = { onUpdateWeatherMorningHour(hr) },
+                                    label = { Text("$hr:00 AM") },
+                                    modifier = Modifier.testTag("weather_morning_${hr}am")
+                                )
+                            }
+                        }
+                        Text("Evening Weather Time", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(17 to "5:00 PM", 18 to "6:00 PM", 20 to "8:00 PM").forEach { (hr, lbl) ->
+                                FilterChip(
+                                    selected = preferences.weatherEveningHour == hr,
+                                    onClick = { onUpdateWeatherEveningHour(hr) },
+                                    label = { Text(lbl) },
+                                    modifier = Modifier.testTag("weather_evening_${hr}")
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = onSpeakWeatherBriefingNow,
+                            modifier = Modifier.testTag("speak_weather_briefing_now_button")
+                        ) {
+                            Text("Speak Weather Briefing Now")
+                        }
+                    }
                 }
             }
         }

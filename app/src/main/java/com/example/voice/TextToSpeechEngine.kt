@@ -128,13 +128,13 @@ class TextToSpeechEngine(
         val engine = tts ?: return false
         val (rateOffset, pitchOffset) = when (mood) {
             CompanionMood.EXCITED -> 0.08f to 0.12f
-            CompanionMood.PLAYFUL -> 0.04f to 0.09f
-            CompanionMood.NAKHRE -> -0.02f to 0.10f
+            CompanionMood.PLAYFUL -> 0.03f to 0.11f
+            CompanionMood.NAKHRE -> 0.03f to 0.14f
             CompanionMood.COMFORTING, CompanionMood.EMPATHETIC -> -0.10f to -0.05f
             CompanionMood.WISE_ADVISOR -> -0.06f to -0.02f
             CompanionMood.GUARDIAN -> 0.03f to -0.04f
             CompanionMood.NIGHT -> -0.12f to -0.10f
-            CompanionMood.WARM -> 0f to 0.02f
+            CompanionMood.WARM -> 0f to 0.03f
         }
         val modulatedRate = (speechRate + rateOffset).coerceIn(0.6f, 1.55f)
         val modulatedPitch = (speechPitch + pitchOffset).coerceIn(0.7f, 1.45f)

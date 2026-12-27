@@ -50,7 +50,8 @@ class VoiceCommandRouter(
         isNightMode: Boolean = false,
         aiName: String = "",
         onToggleNightMode: (Boolean) -> Unit = {},
-        onUpdateAiName: (String) -> Unit = {}
+        onUpdateAiName: (String) -> Unit = {},
+        onUpdateWeatherSchedule: (Boolean?, Int?, Int?) -> Unit = { _, _, _ -> }
     ): CommandExecutionReport {
         val text = rawInput.trim()
         val lower = text.lowercase()
@@ -90,6 +91,51 @@ class VoiceCommandRouter(
                 mood = if (isNightMode) CompanionMood.NIGHT else CompanionMood.EXCITED,
                 executedSteps = listOf("AI Name set to $chosenName")
             )
+        }
+
+        // 1d. Timed Weather Briefing voice configuration ("subah 7 baje weather batana", "weather briefing band karo")
+        if ((lower.contains("weather") || lower.contains("mausam")) &&
+            (lower.contains("baje") || lower.contains("briefing") || lower.contains("schedule") || lower.contains("time par") || lower.contains("time pe"))
+        ) {
+            if (lower.contains("band") || lower.contains("off")) {
+                onUpdateWeatherSchedule(false, null, null)
+                return CommandExecutionReport(
+                    spokenReply = "Theek hai, timed weather voice briefing band kar di hai.",
+                    mood = if (isNightMode) CompanionMood.NIGHT else CompanionMood.WARM,
+                    executedSteps = listOf("Timed Weather Briefing OFF")
+                )
+            }
+            val parsedHour = Regex("(\\d{1,2})").find(lower)?.groupValues?.get(1)?.toIntOrNull()
+            if (parsedHour != null && parsedHour in 1..23) {
+                val isEvening = lower.contains("shaam") || lower.contains("evening") || lower.contains("raat") || lower.contains("pm") || parsedHour >= 13
+                if (isEvening) {
+                    val h24 = if (parsedHour < 12) parsedHour + 12 else parsedHour
+                    val clamped = h24.coerceIn(16, 22)
+                    onUpdateWeatherSchedule(true, null, clamped)
+                    val display12 = if (clamped > 12) clamped - 12 else clamped
+                    return CommandExecutionReport(
+                        spokenReply = "Done! Ab roz shaam $display12 baje main khud bolkar weather report bataungi.",
+                        mood = if (isNightMode) CompanionMood.NIGHT else CompanionMood.WARM,
+                        executedSteps = listOf("Evening Weather Briefing set to $clamped:00")
+                    )
+                } else {
+                    val clamped = parsedHour.coerceIn(5, 11)
+                    onUpdateWeatherSchedule(true, clamped, null)
+                    return CommandExecutionReport(
+                        spokenReply = "Done! Ab roz subah $clamped baje main khud bolkar weather report sunaungi.",
+                        mood = if (isNightMode) CompanionMood.NIGHT else CompanionMood.WARM,
+                        executedSteps = listOf("Morning Weather Briefing set to $clamped:00 AM")
+                    )
+                }
+            }
+            if (lower.contains("on") || lower.contains("chalu")) {
+                onUpdateWeatherSchedule(true, null, null)
+                return CommandExecutionReport(
+                    spokenReply = "Timed weather voice briefing chalu kar di hai! Main time par mausam bolkar bataungi.",
+                    mood = if (isNightMode) CompanionMood.NIGHT else CompanionMood.WARM,
+                    executedSteps = listOf("Timed Weather Briefing ON")
+                )
+            }
         }
 
         // 2. Check if user explicitly asks to read last notification content

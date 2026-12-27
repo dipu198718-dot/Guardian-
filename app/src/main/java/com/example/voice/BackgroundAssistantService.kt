@@ -186,7 +186,60 @@ class BackgroundAssistantService : Service() {
                 }
             }
 
+            // Scheduled timed weather voice briefing loop (morning & evening on time)
+            launch {
+                runScheduledWeatherLoop(settingsStore)
+            }
+
             runEnergyWakeMonitor()
+        }
+    }
+
+    private suspend fun runScheduledWeatherLoop(settingsStore: SettingsDataStore) {
+        while (serviceScope.isActive) {
+            runCatching {
+                val prefs = settingsStore.preferencesFlow.first()
+                if (prefs.scheduledWeatherEnabled &&
+                    !isPaused &&
+                    !isCallSleeping &&
+                    !isVideoOrMediaSleeping &&
+                    prefs.listeningMode != ListeningMode.PAUSED
+                ) {
+                    val cal = Calendar.getInstance()
+                    val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                    val dayKey = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
+
+                    val morningStart = prefs.weatherMorningHour * 60
+                    val eveningStart = prefs.weatherEveningHour * 60
+
+                    val slotToSpeak: Pair<Boolean, String>? = when {
+                        dayKey != prefs.lastMorningWeatherDayKey && nowMinutes in morningStart..(morningStart + 20) ->
+                            true to "Morning"
+                        dayKey != prefs.lastEveningWeatherDayKey && nowMinutes in eveningStart..(eveningStart + 20) ->
+                            false to "Evening"
+                        else -> null
+                    }
+
+                    if (slotToSpeak != null) {
+                        val (isMorning, slotLabel) = slotToSpeak
+                        val container = (application as? AiraApplication)?.container
+                        val reportText = container?.weatherRepository?.buildTimedSpokenBriefing(
+                            slotLabel = slotLabel,
+                            allowUnavailableMessage = false
+                        )
+                        if (!reportText.isNullOrBlank()) {
+                            settingsStore.markWeatherBriefingSpoken(isMorning, dayKey)
+                            val mood = if (prefs.isEffectiveNightMode()) CompanionMood.NIGHT else CompanionMood.WARM
+                            container.ttsEngine.speak(
+                                rawText = reportText,
+                                mood = mood,
+                                isExternalMediaActive = isVideoOrMediaSleeping
+                            )
+                        }
+                    }
+                }
+            }
+            delay(25_000L)
         }
     }
 

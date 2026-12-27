@@ -5,11 +5,29 @@ import java.util.ArrayDeque
 
 class VoicePersonalityEngine {
     private val recentResponses = ArrayDeque<String>(12)
+    private var narazgiLevel: Int = 0
+
+    fun isNaraz(): Boolean = narazgiLevel > 0
+
+    fun noteNarazTrigger() {
+        narazgiLevel = (narazgiLevel + 1).coerceAtMost(2)
+    }
+
+    fun softenNarazgi() {
+        narazgiLevel = (narazgiLevel - 1).coerceAtLeast(0)
+    }
 
     fun detectUserMood(input: String): CompanionMood {
         val lower = input.lowercase()
         return when {
-            listOf("frustrated", "irritated", "dimag kharab", "bakwas", "tang", "angry", "gussa aa", "chidh", "pagal ho")
+            listOf(
+                "tum gussa", "gussa ho", "gussa dikhao", "gussa karo", "naraz",
+                "sorry", "maaf", "bhool", "late", "ignore", "attitude", "nakhre",
+                "manao", "chup raho", "shut up", "baad mein", "busy hoon", "boring",
+                "doosri ladki", "kisi aur"
+            ).any { it in lower } -> CompanionMood.NAKHRE
+
+            listOf("frustrated", "irritated", "dimag kharab", "bakwas", "tang", "gussa aa", "chidh", "pagal ho")
                 .any { it in lower } -> CompanionMood.EMPATHETIC
 
             listOf("sad", "udas", "udaas", "akela", "lonely", "thak", "tired", "tension", "stress", "cry", "rona", "bura", "hurt", "pareshan", "heartbroken", "toot")
@@ -18,17 +36,16 @@ class VoicePersonalityEngine {
             listOf("salah", "advice", "suggest", "suggestion", "kya karun", "kya karu", "guide", "samjhao", "confused", "decide", "career", "padhai", "study", "paise", "bachat")
                 .any { it in lower } -> CompanionMood.WISE_ADVISOR
 
-            listOf("sorry", "maaf", "naraz", "gussa", "bhool", "late", "ignore")
-                .any { it in lower } -> CompanionMood.NAKHRE
-
             listOf("khush", "happy", "great", "awesome", "maza", "yay", "jeeta", "promoted", "good news", "party", "thank you", "shukriya")
                 .any { it in lower } -> CompanionMood.EXCITED
 
             listOf("hack", "virus", "malware", "security", "scan", "threat", "unsafe", "suspicious")
                 .any { it in lower } -> CompanionMood.GUARDIAN
 
-            listOf("love", "jaan", "baby", "cute", "miss", "pyaar", "sweet", "smart", "beautiful", "haha", "mazak", "joke")
-                .any { it in lower } -> CompanionMood.PLAYFUL
+            listOf(
+                "love", "jaan", "baby", "babu", "shona", "cute", "miss", "pyaar", "pyar",
+                "sweet", "smart", "beautiful", "pyari", "hug", "kiss", "romantic", "haha", "mazak", "joke"
+            ).any { it in lower } -> CompanionMood.PLAYFUL
 
             else -> CompanionMood.WARM
         }

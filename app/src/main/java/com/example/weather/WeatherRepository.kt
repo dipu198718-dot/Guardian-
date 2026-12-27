@@ -194,6 +194,36 @@ class WeatherRepository(
         else -> "Moderate Weather"
     }
 
+    suspend fun buildTimedSpokenBriefing(
+        slotLabel: String,
+        allowUnavailableMessage: Boolean = false
+    ): String? {
+        return when (val res = fetchWeather()) {
+            is WeatherResult.Live -> formatFriendlySpokenReport(slotLabel, res.weather, null)
+            is WeatherResult.OfflineCached -> formatFriendlySpokenReport(slotLabel, res.weather, res.formattedTime)
+            is WeatherResult.Unavailable -> if (allowUnavailableMessage) res.reason else null
+        }
+    }
+
+    fun formatFriendlySpokenReport(
+        slotLabel: String,
+        weather: WeatherCacheEntity,
+        cachedTime: String?
+    ): String {
+        val careTip = when {
+            weather.rainProbabilityPercent >= 40 -> "Baarish ka chance ${weather.rainProbabilityPercent}% hai, bahar niklo toh chhata zaroor rakh lena!"
+            weather.temperatureC >= 34.0 -> "Aaj garmi zyada hai, paani saath rakhna aur dhoop se bachna!"
+            weather.temperatureC <= 15.0 -> "Thand kaafi hai, garam kapde pehen ke rehna apna khayal rakhna!"
+            else -> "Mausam badhiya hai, apna khayal rakhna!"
+        }
+        val tempRounded = "%.0f".format(weather.temperatureC)
+        return if (cachedTime == null) {
+            "Good $slotLabel! Time par weather report: abhi ${weather.locationLabel} mein temperature $tempRounded degree Celsius hai, mausam ${weather.conditionText} hai aur baarish ke ${weather.rainProbabilityPercent}% chances hain. ${weather.tomorrowSummary} $careTip"
+        } else {
+            "Good $slotLabel! Abhi net offline hai, par $cachedTime ki saved weather report ke mutabik ${weather.locationLabel} mein temperature $tempRounded degree (${weather.conditionText}) aur baarish ke ${weather.rainProbabilityPercent}% chances the. $careTip"
+        }
+    }
+
     fun formatTimestamp(millis: Long): String {
         val sdf = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
         return sdf.format(Date(millis))

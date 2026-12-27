@@ -284,7 +284,12 @@ class AiraViewModel(
                     isNightMode = isNight,
                     aiName = preferences.value.aiName,
                     onToggleNightMode = { enable -> toggleNightMode(enable) },
-                    onUpdateAiName = { chosenName -> updateAiName(chosenName) }
+                    onUpdateAiName = { chosenName -> updateAiName(chosenName) },
+                    onUpdateWeatherSchedule = { enabled, morningH, eveningH ->
+                        enabled?.let { toggleScheduledWeather(it) }
+                        morningH?.let { updateWeatherMorningHour(it) }
+                        eveningH?.let { updateWeatherEveningHour(it) }
+                    }
                 )
 
                 _currentMood.value = report.mood
@@ -494,6 +499,39 @@ class AiraViewModel(
 
     fun toggleSpeakOnDeviceUnlock(enabled: Boolean) {
         viewModelScope.launch { container.settingsStore.updateSpeakOnDeviceUnlock(enabled) }
+    }
+
+    fun toggleScheduledWeather(enabled: Boolean) {
+        viewModelScope.launch { container.settingsStore.updateScheduledWeatherEnabled(enabled) }
+    }
+
+    fun updateWeatherMorningHour(hour: Int) {
+        viewModelScope.launch { container.settingsStore.updateWeatherMorningHour(hour) }
+    }
+
+    fun updateWeatherEveningHour(hour: Int) {
+        viewModelScope.launch { container.settingsStore.updateWeatherEveningHour(hour) }
+    }
+
+    fun speakTimedWeatherNow() {
+        viewModelScope.launch {
+            val cal = java.util.Calendar.getInstance()
+            val slot = when (cal.get(java.util.Calendar.HOUR_OF_DAY)) {
+                in 5..11 -> "Morning"
+                in 12..16 -> "Afternoon"
+                else -> "Evening"
+            }
+            val msg = container.weatherRepository.buildTimedSpokenBriefing(
+                slotLabel = slot,
+                allowUnavailableMessage = true
+            ) ?: return@launch
+            val mood = if (preferences.value.isEffectiveNightMode()) CompanionMood.NIGHT else CompanionMood.WARM
+            container.ttsEngine.speak(
+                rawText = msg,
+                mood = mood,
+                forceSpeak = true
+            )
+        }
     }
 
     fun recognizeOwnerAndActivate() {

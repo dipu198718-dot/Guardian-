@@ -199,6 +199,34 @@ class AiraCompanionRobolectricTest {
         assertEquals(CompanionMood.COMFORTING, mixedReport.mood)
         assertTrue(mixedReport.spokenReply.contains("battery", ignoreCase = true) || mixedReport.executedSteps.any { it.contains("Battery", ignoreCase = true) })
         assertTrue(mixedReport.spokenReply.length > 60)
+
+        val gussaReply = offline.generateReply(
+            userMessage = "Chup raho, baad mein baat karunga",
+            recentHistory = emptyList(),
+            memories = emptyList(),
+            isNightMode = false,
+            personalityEngine = personality
+        )
+        assertEquals(CompanionMood.NAKHRE, gussaReply.mood)
+
+        val pyarReply = offline.generateReply(
+            userMessage = "I love you jaan, miss you",
+            recentHistory = emptyList(),
+            memories = emptyList(),
+            isNightMode = false,
+            personalityEngine = personality
+        )
+        assertEquals(CompanionMood.PLAYFUL, pyarReply.mood)
+
+        var scheduledMorningHour: Int? = null
+        val weatherScheduleReport = router.processInput(
+            rawInput = "Subah 7 baje weather batana",
+            pending = null,
+            isNightMode = false,
+            onUpdateWeatherSchedule = { _, m, _ -> scheduledMorningHour = m }
+        )
+        assertEquals(7, scheduledMorningHour)
+        assertTrue(weatherScheduleReport.spokenReply.contains("7"))
     }
 
     @Test
