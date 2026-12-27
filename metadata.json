@@ -1,0 +1,6 @@
+{
+  "name": "Guardian",
+  "description": "100% offline-first personal AI companion with custom AI naming, 24/7 voice standby, local music player, and cyber security guardian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
